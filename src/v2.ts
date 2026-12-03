@@ -205,6 +205,9 @@ async function setup(ctx: V2Ctx): Promise<() => void> {
   const commandNames = new Set(["peers", "list-agents", "peers-name", "peers-inbox", "peers-outbox"])
 
   // Tools: the V1 definitions (zod → JSON Schema by hand; three tools).
+  const noteActivity = (hooks as unknown as {
+    __peersNoteActivity?: (sessionID: string) => Promise<void>
+  }).__peersNoteActivity
   const v1Tools = (hooks.tool ?? {}) as Record<string, ToolDefinition>
   await ctx.tool.transform((editor: unknown) => {
     const e = editor as {
@@ -221,6 +224,8 @@ async function setup(ctx: V2Ctx): Promise<() => void> {
         input: schema,
         options: { namespace: "peers", codemode: true },
         execute: async (input: Record<string, unknown>, context: { sessionID?: string }) => {
+          // The tool call itself proves this session is live: publish it.
+          if (context?.sessionID) void noteActivity?.(context.sessionID)
           // Map the camelCase JSON-schema keys onto the V1 snake_case args.
           const args: Record<string, unknown> = {}
           for (const [k, v] of Object.entries(input)) {

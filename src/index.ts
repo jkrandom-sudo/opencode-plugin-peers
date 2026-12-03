@@ -364,6 +364,13 @@ export const PeersPlugin: Plugin = async (ctx, pluginOptions) => {
     }
   }
 
+  // V2 entry support: tool executions note activity for their session —
+  // in V2 the session event stream alone may not surface the running
+  // session before its first prompt admission.
+  ;(hooks as { __peersNoteActivity?: (sessionID: string) => Promise<void> }).__peersNoteActivity = (
+    sessionID: string
+  ) => runtime.noteActivity(sessionID)
+
   hooks.tool = buildPeerTools({
     registry,
     sender,
