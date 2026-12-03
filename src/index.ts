@@ -35,9 +35,15 @@ import { PeerPermissions } from "./permissions.js"
 import { buildPeerTools } from "./tools/peers-tools.js"
 import { handlePeersCommand } from "./commands.js"
 import { consumeCommand, createLogger, errorMessage } from "./feedback.js"
+// The V2 setup, imported lazily: v2.ts imports PeersPlugin from here, so a
+// top-level import would cycle at module-init time.
+const v2Setup = async (ctx: unknown) => {
+  const mod = (await import("./v2.js")) as { setup: (ctx: unknown) => Promise<() => void> }
+  return mod.setup(ctx)
+}
 import type { InboundPolicy, PluginConfig, ReceiveStatus } from "./types.js"
 
-const PLUGIN_VERSION = "0.2.2"
+const PLUGIN_VERSION = "0.3.0"
 const COMMAND_NAMES = new Set(["peers", "list-agents", "peers-name", "peers-inbox", "peers-outbox"])
 
 /**
@@ -333,6 +339,31 @@ export const PeersPlugin: Plugin = async (ctx, pluginOptions) => {
     },
   }
 
+  // V2 entry support: the per-session command deps, addressable so the
+  // V2 command registration can build the same handlePeersCommand input
+  // the V1 command.execute.before hook built inline.
+  ;(hooks as { __peersCommandDeps?: (sessionID: string) => unknown }).__peersCommandDeps = (
+    sessionID: string
+  ) => {
+    const queue = runtime.queueForSession(sessionID)
+    const delivery = runtime.deliveryForSession(sessionID)
+    if (!queue || !delivery) return null
+    return {
+      registry,
+      queue,
+      delivery,
+      getName: () => currentName,
+      setName: async (name: string) => {
+        currentName = name
+        await registry.heartbeat()
+        return { name, changed: false }
+      },
+      selfInstanceId: instanceId,
+      selfEndpointId: runtime.endpointIdForSession(sessionID) ?? instanceId,
+      outbox,
+    }
+  }
+
   hooks.tool = buildPeerTools({
     registry,
     sender,
@@ -392,12 +423,14 @@ export const PeersPlugin: Plugin = async (ctx, pluginOptions) => {
   return hooks
 }
 
-// OpenCode v1 detects the default {id, server} object before its legacy
-// loader scans named exports.
-export const plugin: PluginModule = {
+// The V2 default: {id, setup} — what OpenCode >= 2 expects. The V1
+// server function stays available (as a property V1 builds read before
+// their legacy loader scans named exports, and as the `plugin` export).
+export const plugin = {
   id: "opencode-plugin-peers",
   server: PeersPlugin,
-}
+  setup: v2Setup,
+} as unknown as PluginModule
 export default plugin
 
 export { Registry, uniqueName } from "./registry.js"
