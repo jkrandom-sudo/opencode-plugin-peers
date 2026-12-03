@@ -81,6 +81,15 @@ export function isProtectedPermission(props: Record<string, unknown>): boolean {
     /\/(?:etc|private\/etc)\/(?:sudoers|crontab|cron\.)/i.test(text)
 }
 
+
+/**
+ * V2 entry support: the injected-message set lives in the V2 adapter
+ * (which owns ctx.session.prompt); it registers its lookup here.
+ */
+export const peerTurnOverride: { isInjected: (messageID: string) => boolean } = {
+  isInjected: () => false,
+}
+
 export function PeerPermissions(opts: PeerPermissionsOptions): PeerPermissionsInstance {
   // messageID -> whether that message's turn is peer-triggered. Verdicts are
   // stable per message, and one turn typically raises several permission
@@ -104,6 +113,12 @@ export function PeerPermissions(opts: PeerPermissionsOptions): PeerPermissionsIn
   }
 
   async function isPeerTurn(sessionID: string, messageID: string): Promise<boolean> {
+    // V2 provenance short-circuit: the adapter records every injected
+    // message id; no message-shape walking needed.
+    if (peerTurnOverride.isInjected(messageID)) {
+      turnCache.set(`${sessionID}:${messageID}`, true)
+      return true
+    }
     const key = `${sessionID}:${messageID}`
     const hit = turnCache.get(key)
     if (hit !== undefined) return hit
