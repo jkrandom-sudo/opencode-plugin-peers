@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { mkdir, mkdtemp, readdir, readFile, rename, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { resolveConfig } from "../dist/config.js"
@@ -590,5 +590,40 @@ test("startup adopts an idle session that holds undelivered spool records", asyn
     assert.ok(client.prompts.some((call) => call.path.id === "ses_one"))
   } finally {
     await rm(storageDir, { recursive: true, force: true })
+  }
+})
+
+test("a failing registry write never fails the prompt or event hooks", async () => {
+  const storageDir = await mkdtemp(join(tmpdir(), "peers-plugin-heartbeat-"))
+  let hooks
+  try {
+    const client = fakeClient()
+    client.app = { log: async () => ({ data: true }) }
+    hooks = await PeersPlugin({
+      client,
+      directory: "/workspace/project",
+      worktree: "/workspace/project",
+      project: { id: "project-1" },
+      serverUrl: new URL("http://127.0.0.1:4096"),
+    }, { storageDir, name: "failing-registry", heartbeatMs: 60_000, sweepMs: 60_000 })
+
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const files = await readdir(join(storageDir, "peers.d"))
+      if (files.some((file) => file.endsWith(".v2.json"))) break
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+
+    // A regular file where the registry directory belongs makes every write fail.
+    await rm(join(storageDir, "peers.d"), { recursive: true, force: true })
+    await writeFile(join(storageDir, "peers.d"), "not a directory")
+
+    await hooks["chat.message"]({ sessionID: "ses_one" })
+    await hooks.event({ event: { type: "session.created", properties: { info: session("ses_new", { time: { created: 900, updated: 900 } }) } } })
+
+    await rm(join(storageDir, "peers.d"), { force: true })
+    await mkdir(join(storageDir, "peers.d"))
+  } finally {
+    await hooks?.dispose?.()
+    await rm(storageDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 20 })
   }
 })

@@ -392,3 +392,30 @@ test("heartbeat prunes v2 files for endpoints no longer published", async () => 
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test("concurrent registries writing the same endpoint files never collide on a temp file", async () => {
+  const dir = await makeDir()
+  try {
+    const endpoints = Array.from({ length: 4 }, (_, i) => ({
+      endpointId: `session-${i}`, sessionId: `ses_${i}`, title: `t${i}`, name: `n${i}`,
+      status: "idle", queuedCount: 0, startedAt: Date.now(), updatedAt: Date.now(),
+    }))
+    const make = () => makeRegistry(dir, dyn, {
+      instanceId: "shared-process",
+      getEndpoints: () => endpoints,
+      transport: { type: "tcp", host: "127.0.0.1", port: 5010 },
+      peerPermissions: "allow",
+    })
+    const first = make()
+    const second = make()
+    await first.start()
+    await second.start()
+    const results = await Promise.allSettled(Array.from({ length: 100 }, (_, i) => (i % 2 ? first : second).heartbeat()))
+    assert.deepEqual(results.filter((result) => result.status === "rejected").map((result) => String(result.reason)), [])
+    assert.deepEqual((await readdir(dir)).filter((file) => file.endsWith(".tmp")), [])
+    await first.stop()
+    await second.stop()
+  } finally {
+    await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 20 })
+  }
+})

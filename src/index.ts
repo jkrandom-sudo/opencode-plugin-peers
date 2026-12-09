@@ -268,6 +268,11 @@ export const PeersPlugin: Plugin = async (ctx, pluginOptions) => {
   }, config.sweepMs)
   sweeper.unref?.()
 
+  // Hooks run inside the host's prompt and event paths, so a failed registry write
+  // must be logged, never thrown into the user's prompt.
+  const publishRegistry = () =>
+    registry.heartbeat().catch((err) => logger("warn", "peer registry heartbeat failed", { error: errorMessage(err) }))
+
   const hooks: Hooks = {
     config: async (input) => {
       // Register our slash commands server-side; without this a fresh install
@@ -283,7 +288,7 @@ export const PeersPlugin: Plugin = async (ctx, pluginOptions) => {
       if (disposing) return
       const e = event as { type?: string; properties?: Record<string, unknown> }
       const changed = await runtime.handleEvent(e)
-      if (changed && !disposing) await registry.heartbeat()
+      if (changed && !disposing) await publishRegistry()
       if (disposing) return
       await permissions.handleEvent(e)
     },
@@ -291,7 +296,7 @@ export const PeersPlugin: Plugin = async (ctx, pluginOptions) => {
     "chat.message": async (input) => {
       if (disposing) return
       await runtime.noteActivity(input.sessionID)
-      if (!disposing) await registry.heartbeat()
+      if (!disposing) await publishRegistry()
     },
 
     "command.execute.before": async (input, output) => {
