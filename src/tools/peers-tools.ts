@@ -4,8 +4,19 @@
  *   - send_message: send a plain-text message to a peer
  */
 
-import { tool, type ToolDefinition } from "@opencode-ai/plugin/tool"
+import type { ToolContext, ToolDefinition, ToolResult } from "@opencode-ai/plugin/tool"
 import { z } from "zod"
+
+// Same as `tool` from @opencode-ai/plugin/tool (an identity helper), kept
+// local so the built plugin has no runtime import of the V1 plugin package:
+// OpenCode 2.x hosts do not provide it.
+function tool<Args extends z.ZodRawShape>(input: {
+  description: string
+  args: Args
+  execute(args: z.infer<z.ZodObject<Args>>, context: ToolContext): Promise<ToolResult>
+}): ToolDefinition {
+  return input as unknown as ToolDefinition
+}
 import type { ListedPeer, RegistryInstance } from "../registry.js"
 import type { Sender } from "../sender.js"
 import type { RateLimiter } from "../queue.js"

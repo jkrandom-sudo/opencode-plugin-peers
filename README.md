@@ -41,7 +41,20 @@ or add to your `opencode.json`:
 }
 ```
 
-Requires opencode >= 1.18.0.
+Requires opencode >= 1.18.0 (OpenCode 1.x and 2.x are both supported from the same default export: 1.x uses `server`, 2.x uses `setup`).
+
+On OpenCode 2.x, add the package (or a local checkout directory) to `plugins` in `opencode.jsonc`:
+
+```jsonc
+{
+  "plugins": [
+    {
+      "package": "opencode-plugin-peers",
+      "options": { "inboundPolicy": "hold", "name": "frontend" }
+    }
+  ]
+}
+```
 
 **Single-Enter commands (optional but recommended).** The package ships a TUI entry that makes the plugin's slash commands execute on the first Enter. opencode's TUI loads plugins from `~/.config/opencode/tui.json` (a separate list from `opencode.json`), so add the plugin there too:
 

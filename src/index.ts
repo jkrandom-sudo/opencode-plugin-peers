@@ -36,6 +36,9 @@ import { buildPeerTools } from "./tools/peers-tools.js"
 import { handlePeersCommand } from "./commands.js"
 import { consumeCommand, createLogger, errorMessage } from "./feedback.js"
 import type { InboundPolicy, PluginConfig, ReceiveStatus } from "./types.js"
+// v2.ts imports from this module too; the cycle is safe because neither
+// module uses the other's bindings while it is being evaluated.
+import { setup as setupV2, type V2Context } from "./v2.js"
 
 const PLUGIN_VERSION = "0.2.2"
 const COMMAND_NAMES = new Set(["peers", "list-agents", "peers-name", "peers-inbox", "peers-outbox"])
@@ -47,7 +50,7 @@ const COMMAND_NAMES = new Set(["peers", "list-agents", "peers-name", "peers-inbo
  * users who copy it into their config dir). User-defined commands with the
  * same name always win.
  */
-const INJECTED_COMMANDS: Record<string, { description: string; template: string }> = {
+export const INJECTED_COMMANDS: Record<string, { description: string; template: string }> = {
   peers: {
     description: "List same-machine opencode peers you can exchange messages with (cross-session messaging)",
     template:
@@ -392,13 +395,19 @@ export const PeersPlugin: Plugin = async (ctx, pluginOptions) => {
   return hooks
 }
 
-// OpenCode v1 detects the default {id, server} object before its legacy
-// loader scans named exports.
-export const plugin: PluginModule = {
+// One default export serves both hosts, as the V2 migration guide allows:
+// OpenCode 1.x reads `server` (it detects the default {id, server} object
+// before its legacy loader scans named exports), OpenCode 2.x reads `setup`
+// (Plugin.define shape). The two implementations stay separate.
+export const plugin = {
   id: "opencode-plugin-peers",
   server: PeersPlugin,
-}
+  setup: (ctx: V2Context) => setupV2(ctx),
+} satisfies PluginModule & { setup: (ctx: V2Context) => Promise<unknown> }
 export default plugin
+export { setupV2 }
+export { commandArguments, createPermissionHook, toV1Event, toV1Session } from "./v2.js"
+export type { PermissionEvaluation, V2Context } from "./v2.js"
 
 export { Registry, uniqueName } from "./registry.js"
 export {
