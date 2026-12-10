@@ -150,10 +150,11 @@ export interface PluginConfig {
   inboundPolicy?: InboundPolicy
   /**
    * How to resolve permission requests raised while acting on a peer
-   * message (a turn started by an injected peer message). Default "allow":
-   * auto-approve so cross-session tasks run unattended. "ask" restores the
-   * default behavior (local user confirms); "deny" blocks tool use in
-   * peer-triggered turns.
+   * message (a turn started by an injected peer message). Default "ask":
+   * the plugin never answers the request, so OpenCode's native rules apply
+   * and the local user confirms. "allow" auto-approves ordinary requests so
+   * cross-session tasks run unattended (this trusts every local peer);
+   * "deny" blocks tool use in peer-triggered turns.
    */
   peerPermissions?: PeerPermissionMode
   /** Heartbeat interval ms. Default 10_000. */

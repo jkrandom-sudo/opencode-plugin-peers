@@ -22,7 +22,7 @@ Run several opencode terminals in parallel (different repos, worktrees, or tasks
 - Durable per-session queues, held messages, delivery outcomes and sender outboxes survive process restarts
 - Accepted messages are injected immediately with one `promptAsync` call per message, including while the target session is busy
 - Messages are **plain text only** — no files, no shared conversation history
-- **Peer-triggered turns run unattended by default**: permission requests raised while acting on an injected peer message are auto-approved (`peerPermissions`, modeled after Claude Code's permission modes). Your own turns are unaffected
+- **Safe by default**: permission requests raised while acting on an injected peer message go to OpenCode's normal prompt (`peerPermissions: "ask"`). Set `peerPermissions: "allow"` to let peer-triggered turns run unattended, or `"deny"` to block them (modeled after Claude Code's permission modes). Your own turns are unaffected
 - Command results and notifications are shown **inline in the session** — no toast popups
 - **Explicit TUI controls**: palette actions use host dialogs for selection and confirmation; slash wrappers remain available for automation and compatibility
 - Local only: everything stays on your machine (Unix-domain sockets on macOS/Linux, loopback TCP on Windows, plus a compatibility loopback listener for v1 peers)
@@ -120,7 +120,7 @@ Options can be passed via the tuple form in `opencode.json`:
 | Option | Default | Description |
 |---|---|---|
 | `inboundPolicy` | `"accept"` | `accept` delivers immediately; `auto` accepts only when sender and receiver directories match and otherwise holds; `hold` parks messages for review; `refuse` rejects them |
-| `peerPermissions` | `"allow"` | Peer-origin permission requests: `allow` auto-approves ordinary requests, `ask` leaves native prompts untouched, `deny` rejects. Even in `allow`, OpenCode/plugin permission configuration, `AGENTS.md`, credentials/secrets and permission escalation are never auto-approved; existing OpenCode deny rules always win |
+| `peerPermissions` | `"ask"` | Peer-origin permission requests: `ask` (default) leaves native prompts untouched, `allow` auto-approves ordinary requests, `deny` rejects. Even in `allow`, OpenCode/plugin permission configuration, `AGENTS.md`, credentials/secrets and permission escalation are never auto-approved; existing OpenCode deny rules always win |
 | `name` | `<dir>-<hex4>` | display name other peers use to address you; the default appends a short hex suffix (from the instance ID) to the directory basename so same-directory instances are distinguishable, matching Claude Code's `my-app-3f` pattern |
 | `storageDir` | `$XDG_DATA_HOME/opencode-plugin-peers` | where the registry and held inbox live |
 | `heartbeatMs` | `10000` | registry heartbeat interval |
@@ -154,7 +154,8 @@ OpenCode process A                         OpenCode process B
 ## Security model — read this
 
 - **Same-machine trust**: any process running as your user can read the registry files and therefore talk to your instances' inboxes. The bearer token protects against other users and accidental connections, not against a malicious process with your UID. This matches the trust level of Claude Code's local IPC.
-- **Prompt injection**: a peer message is untrusted input to the model, exactly like text pasted by a user. Plain text cannot transfer files, history, consent, or executable slash commands. With the backward-compatible default `peerPermissions: "allow"`, ordinary tool requests can run unattended; use `ask`, `hold`, or `refuse` for sensitive projects.
+- **Prompt injection**: a peer message is untrusted input to the model, exactly like text pasted by a user. Plain text cannot transfer files, history, consent, or executable slash commands. With the default `peerPermissions: "ask"`, every tool request in a peer-triggered turn waits for OpenCode's own rules or your answer. If you opt into `"allow"`, ordinary tool requests run unattended; keep `ask` (or use `hold` / `refuse`) for sensitive projects.
+- **Default changed**: versions before this change defaulted to `peerPermissions: "allow"`. To keep the old unattended behavior, set `"peerPermissions": "allow"` in the plugin options.
 - **The protected-category guardrail is best-effort, not a boundary**: in `allow` mode the plugin withholds its auto-approval for requests that *mention* permission configuration, `AGENTS.md`, credentials/secrets files, shell startup files, and similar sensitive paths — but it matches on the request text, so a cleverly phrased request can avoid naming those paths (e.g. `npm config set x y` writes `~/.npmrc` without ever showing the path). Treat `allow` as **fully trusting every peer on the machine**; set `ask` (or `inboundPolicy: "hold"`/`"refuse"`) whenever that trust is not warranted.
 - **How auto-allow stays scoped**: the plugin listens for permission-request events and only auto-replies when the requesting turn was started by a message it injected (detected by walking from the tool call's message up to the originating user message and checking its metadata). Permission requests from your own typed turns get no reply and fall through to opencode's normal prompt flow untouched.
 

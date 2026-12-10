@@ -14,7 +14,7 @@ test("resolveConfig applies defaults", () => {
   assert.equal(cfg.inboxFile, "/xdg/opencode-plugin-peers/inbox.json")
   assert.equal(cfg.spoolDir, "/xdg/opencode-plugin-peers/spool")
   assert.equal(cfg.inboundPolicy, "accept")
-  assert.equal(cfg.peerPermissions, "allow")
+  assert.equal(cfg.peerPermissions, "ask")
   assert.equal(cfg.heartbeatMs, 10_000)
   assert.equal(cfg.staleMs, 30_000)
   assert.equal(cfg.maxQueue, 50)
@@ -25,6 +25,13 @@ test("resolveConfig applies defaults", () => {
   assert.equal(cfg.sendRatePerMin, 10)
   assert.equal(cfg.recvRatePerMin, 20)
   assert.equal(cfg.sweepMs, 15_000)
+})
+
+test("peerPermissions defaults to ask, and allow must be chosen explicitly", () => {
+  assert.equal(resolveConfig(undefined, {}).peerPermissions, "ask")
+  assert.equal(resolveConfig({}, {}).peerPermissions, "ask")
+  assert.equal(resolveConfig({ peerPermissions: "allow" }, {}).peerPermissions, "allow")
+  assert.equal(resolveConfig({ peerPermissions: "deny" }, {}).peerPermissions, "deny")
 })
 
 test("resolveConfig accepts the additional auto inbound policy without changing the default", () => {

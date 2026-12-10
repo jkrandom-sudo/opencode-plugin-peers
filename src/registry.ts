@@ -173,7 +173,7 @@ export function Registry(opts: RegistryOptions): RegistryInstance {
       },
       policy: {
         inboundPolicy,
-        peerPermissions: opts.peerPermissions ?? "allow",
+        peerPermissions: opts.peerPermissions ?? "ask",
       },
       pluginVersion: opts.pluginVersion,
       activeSessionId: endpoint.sessionId,

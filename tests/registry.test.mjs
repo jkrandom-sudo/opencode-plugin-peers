@@ -392,3 +392,31 @@ test("heartbeat prunes v2 files for endpoints no longer published", async () => 
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test("v2 registry publishes the safe ask policy when peerPermissions is not set", async () => {
+  const dir = await makeDir()
+  try {
+    const reg = makeRegistry(dir, dyn, {
+      instanceId: "process-default-policy",
+      getEndpoints: () => [{
+        endpointId: "session-default",
+        sessionId: "ses_default",
+        title: "default",
+        name: "project",
+        directory: "/tmp/proj",
+        status: "idle",
+        startedAt: 100,
+        updatedAt: 200,
+        queuedCount: 0,
+      }],
+      transport: { type: "tcp", host: "127.0.0.1", port: 5011 },
+    })
+    await reg.start()
+    const file = (await readdir(dir)).find((f) => f.endsWith(".v2.json"))
+    const entry = JSON.parse(await readFile(join(dir, file), "utf8"))
+    assert.deepEqual(entry.policy, { inboundPolicy: "accept", peerPermissions: "ask" })
+    await reg.stop()
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})

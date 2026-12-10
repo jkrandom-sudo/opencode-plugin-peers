@@ -41,7 +41,10 @@ export function resolveConfig(
     spoolDir: join(storageDir, "spool"),
     name: opts?.name,
     inboundPolicy: opts?.inboundPolicy ?? "accept",
-    peerPermissions: opts?.peerPermissions ?? "allow",
+    // "ask" is the safe default: the plugin never answers a permission request
+    // on its own, so OpenCode's native rules and the local user stay in charge.
+    // "allow" (unattended peer turns) must be chosen explicitly.
+    peerPermissions: opts?.peerPermissions ?? "ask",
     heartbeatMs: opts?.heartbeatMs ?? 10_000,
     staleMs: opts?.staleMs ?? 30_000,
     maxQueue: opts?.maxQueue ?? 50,

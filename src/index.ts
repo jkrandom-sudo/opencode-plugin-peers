@@ -11,7 +11,7 @@
  *   - each session is independently addressable and receives peer messages immediately
  *   - messages are ordinary (synthetic) user messages: no shared history,
  *     no file transfer; permissions in peer-triggered turns are governed
- *     by the peerPermissions option (default: auto-allow)
+ *     by the peerPermissions option (default: ask the local user)
  *
  * Architecture: each instance writes a registry file in
  * $XDG_DATA_HOME/opencode-plugin-peers/peers.d/ and runs a 127.0.0.1-only
