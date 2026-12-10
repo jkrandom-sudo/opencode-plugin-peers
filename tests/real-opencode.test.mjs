@@ -165,6 +165,7 @@ test("real OpenCode hosts provide busy exact injection, restart recovery, permis
     beta = await startOpenCode(binary, root, "beta", join(root, "beta"), dataDir, runtimeDir, hostPluginUrl, betaPort, {
       PEERS_FIXTURE_CONTROL_FILE: betaControlFile,
       PEERS_FIXTURE_INBOUND_POLICY: "accept",
+      PEERS_FIXTURE_PERMISSION_MODE: "allow",
     })
     const alphaSession = await createSession(alpha, "same-name")
     const betaOne = await createSession(beta, "same-name")
@@ -260,7 +261,8 @@ test("real OpenCode hosts provide busy exact injection, restart recovery, permis
     })
     const guardedEndpoint = newest(entries, (entry) => entry.version === 2 && entry.sessionId === guardedSession.id && alive(entry) && existsSync(entry.transport.path ?? ""))
     assert.deepEqual(guardedEndpoint.policy, { inboundPolicy: "hold", peerPermissions: "ask" })
-    assert.equal(alphaEndpoint.policy.peerPermissions, "allow")
+    // alpha runs with no options: the published default is the safe "ask".
+    assert.equal(alphaEndpoint.policy.peerPermissions, "ask")
     const outbox = Outbox({ storageDir: pluginStorage })
     const acceptedHeld = v2Message(alphaEndpoint, guardedEndpoint, "real-held-accept", "REAL_HELD_ACCEPT")
     await outbox.recordPending(acceptedHeld, guardedEndpoint.name)
