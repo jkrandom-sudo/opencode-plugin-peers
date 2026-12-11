@@ -187,10 +187,16 @@ export function Registry(opts: RegistryOptions): RegistryInstance {
   }
 
   async function writeEntry(path: string, entry: PeerRegistryEntry): Promise<void> {
-    const tmp = `${path}.${process.pid}.tmp`
-    await writeFile(tmp, JSON.stringify(entry, null, 2), { mode: 0o600 })
-    await chmod(tmp, 0o600).catch(() => {})
-    await rename(tmp, path)
+    // Unique per write: several registries in one process can publish the same file.
+    const tmp = `${path}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`
+    try {
+      await writeFile(tmp, JSON.stringify(entry, null, 2), { mode: 0o600 })
+      await chmod(tmp, 0o600).catch(() => {})
+      await rename(tmp, path)
+    } catch (err) {
+      await rm(tmp, { force: true })
+      throw err
+    }
   }
 
   async function writeSelf(): Promise<void> {
