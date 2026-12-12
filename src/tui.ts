@@ -197,8 +197,12 @@ function onEnter(api: TuiPluginApi, ctx: { focused: unknown }): boolean {
   return true
 }
 
-const mod: TuiPluginModule = {
+const mod: TuiPluginModule & { setup: () => void } = {
   id: "opencode-plugin-peers",
+  // OpenCode 2.x TUI loads `setup` (Plugin.define shape). The single-Enter
+  // keymap below uses the 1.x TUI API, so on 2.x this part does nothing; the
+  // /peers* commands are registered natively by the server part there.
+  setup: () => {},
   tui: async (api) => {
     const unregister = api.keymap.registerLayer({
       priority: LAYER_PRIORITY,
